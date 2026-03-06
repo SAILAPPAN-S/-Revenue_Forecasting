@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Revenue Forecast Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; font-size: 14px; background: #f0f2f5; color: #1a1a2e; }
+
+header {
+  background: #fff; border-bottom: 1px solid #e2e6ea;
+  padding: 12px 24px; display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100; box-shadow: 0 1px 4px rgba(0,0,0,.05);
+}
+.logo { font-size: 15px; font-weight: 700; }
+.logo span { color: #2563eb; }
+
+.src-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: #f8fafc; border: 1px solid #e2e6ea; border-radius: 20px;
+  padding: 4px 10px; font-size: 11px; color: #555;
+}
+.src-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; flex-shrink: 0; }
+.src-dot.uploaded { background: #2563eb; }
+
+.toolbar {
+  background: #fff; border-bottom: 1px solid #e2e6ea;
+  padding: 10px 24px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+}
+.toolbar label { font-size: 11px; color: #666; text-transform: uppercase; letter-spacing: .05em; margin-right: 4px; }
+select, input[type=month] {
+  border: 1px solid #ddd; border-radius: 5px; padding: 6px 10px;
+  font-size: 13px; font-family: inherit; background: #fff; color: #222;
+  outline: none; transition: border-color .15s;
+}
+select:focus, input:focus { border-color: #2563eb; }
+.sep { width: 1px; height: 24px; background: #e2e6ea; }
+
+.btn {
+  padding: 6px 14px; border-radius: 5px; font-size: 12px; font-weight: 600;
+  cursor: pointer; border: none; font-family: inherit; transition: all .15s; display:inline-flex; align-items:center; gap:5px;
+}
+.btn-primary { background: #2563eb; color: #fff; }
+.btn-primary:hover { background: #1d4ed8; }
+.btn-outline { background: #fff; border: 1px solid #ddd; color: #444; }
+.btn-outline:hover { border-color: #2563eb; color: #2563eb; }
+.btn-green { background: #16a34a; color: #fff; }
+.btn-green:hover { background: #15803d; }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
+
+/* quarter nav */
+.q-nav { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:8px; }
+.q-nav-btn {
+  padding: 4px 12px; border-radius: 5px; font-size: 13px; font-weight: 700;
+  cursor: pointer; border: 1px solid #ddd; background: #fff; color: #444;
+  transition: all .15s; min-width: 52px;
+}
+.q-nav-btn:hover:not(:disabled) { border-color: #2563eb; color: #2563eb; }
+.q-nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.q-nav-label { font-size: 14px; font-weight: 700; color: #1a1a2e; text-align:center; flex:1; }
+.q-type-badge {
+  display:inline-block; font-size:9px; font-weight:600; padding:1px 6px;
+  border-radius:8px; margin-left:5px; vertical-align:middle;
+}
+.range-summary { font-size: 11px; color: #888; }
+
+/* Upload zone */
+.upload-zone {
+  border: 2px dashed #d1d5db; border-radius: 8px; padding: 18px 20px;
+  text-align: center; cursor: pointer; transition: all .2s; background: #fafafa;
+}
+.upload-zone:hover, .upload-zone.drag-over { border-color: #2563eb; background: #eff6ff; }
+.upload-zone .uz-icon { font-size: 26px; margin-bottom: 6px; }
+.upload-zone .uz-title { font-size: 13px; font-weight: 600; color: #374151; }
+.upload-zone .uz-sub { font-size: 11px; color: #9ca3af; margin-top: 3px; }
+
+.loaded-file {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px;
+  padding: 8px 12px; margin-top: 10px; font-size: 12px;
+}
+.loaded-file .lf-name { font-weight: 600; color: #15803d; }
+.loaded-file .lf-meta { color: #6b7280; margin-top: 1px; font-size: 11px; }
+.loaded-file .lf-clear { cursor:pointer; color: #dc2626; background:none; border:none; font-size:16px; line-height:1; }
+
+.wrap { max-width: 1600px; margin: 20px auto; padding: 0 20px; display: flex; flex-direction: column; gap: 16px; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.kpi { background: #fff; border: 1px solid #e2e6ea; border-radius: 8px; padding: 16px 18px; transition: box-shadow .2s; }
+.kpi:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.kpi .label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+.kpi .value { font-size: 22px; font-weight: 700; }
+.kpi .sub   { font-size: 11px; margin-top: 5px; }
+.up   { color: #16a34a; }
+.down { color: #dc2626; }
+.neu  { color: #888; }
+
+.card { background: #fff; border: 1px solid #e2e6ea; border-radius: 8px; padding: 18px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.card-head h2 { font-size: 13px; font-weight: 600; }
+.badge { padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.badge-blue  { background: #dbeafe; color: #1d4ed8; }
+.badge-green { background: #dcfce7; color: #15803d; }
+.badge-amber { background: #fef9c3; color: #b45309; }
+
+.two-col   { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+
+.company-list { display: flex; flex-direction: column; gap: 2px; max-height: 240px; overflow-y: auto; }
+.company-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 5px; cursor: pointer; transition: background .1s; font-size: 13px; }
+.company-row:hover { background: #f5f7fa; }
+.company-row.active { background: #eff6ff; }
+.company-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+table { width: 100%; border-collapse: collapse; }
+th { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 0 0 8px; border-bottom: 1px solid #e2e6ea; }
+th:not(:first-child) { text-align: right; }
+td { padding: 8px 0; border-bottom: 1px solid #f5f5f5; font-size: 13px; }
+tr:last-child td { border-bottom: none; }
+td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+.b { color: #2563eb; font-weight: 600; }
+.g { color: #16a34a; }
+.r { color: #dc2626; }
+.total-row { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #e2e6ea; padding-top: 10px; margin-top: 8px; }
+.tval { font-size: 18px; font-weight: 700; color: #2563eb; }
+
+.driver { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.driver:last-child { margin-bottom: 0; }
+.d-name { width: 120px; font-size: 12px; flex-shrink: 0; }
+.d-bar-bg { flex: 1; height: 6px; background: #f0f0f0; border-radius: 3px; overflow: hidden; }
+.d-bar { height: 100%; border-radius: 3px; transition: width 1s ease; }
+.d-corr { width: 52px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+
+.churn-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.churn-row:last-child { margin-bottom: 0; }
+.c-label { width: 52px; font-size: 11px; color: #888; flex-shrink: 0; }
+.c-bar-bg { flex: 1; height: 7px; background: #f0f0f0; border-radius: 3px; overflow: hidden; }
+.c-bar { height: 100%; border-radius: 3px; transition: width 1s ease; }
+.c-val { width: 16px; text-align: right; font-size: 12px; }
+
+.model-row { display: flex; justify-content: space-between; border-bottom: 1px solid #f5f5f5; padding: 5px 0; font-size: 12px; }
+.model-row:last-child { border-bottom: none; }
+.model-row span:first-child { color: #888; }
+
+.toast {
+  position: fixed; bottom: 24px; right: 24px; background: #1a1a2e; color: #fff;
+  padding: 10px 18px; border-radius: 6px; font-size: 13px; z-index: 999;
+  opacity: 0; transform: translateY(8px); transition: all .25s; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-thumb { background: #ddd; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Rev<span>Metrics</span></div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="src-pill">
+      <div class="src-dot" id="srcDot"></div>
+      <span id="srcLabel">Built-in data</span>
+    </div>
+    <button class="btn btn-green" onclick="document.getElementById('csvUpload').click()">⬆ Upload CSV</button>
+    <button class="btn btn-outline" onclick="resetToBuiltin()">↺ Reset</button>
+    <button class="btn btn-primary" onclick="exportCSV()">↓ Export</button>
+    <input type="file" id="csvUpload" accept=".csv" style="display:none" onchange="handleUpload(this)">
+  </div>
+</header>
+
+<div class="toolbar">
+  <div><label>Company</label>
+    <select id="companyFilter" onchange="applyFilters()">
+      <option value="all">All Companies</option>
+    </select>
+  </div>
+  <div class="sep"></div>
+  <div><label>From</label><input type="month" id="dateFrom" onchange="applyFilters()"></div>
+  <div><label>To</label>  <input type="month" id="dateTo"   onchange="applyFilters()"></div>
+  <div class="sep"></div>
+  <button class="btn btn-outline" onclick="setRange('6m')">6M</button>
+  <button class="btn btn-outline" onclick="setRange('12m')">12M</button>
+  <button class="btn btn-outline" onclick="setRange('all')">All</button>
+  <div class="sep"></div>
+  <span id="rangeSummary" class="range-summary"></span>
+</div>
+
+<div class="wrap">
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">Total Revenue</div><div class="value" id="kpiTotal">—</div><div class="sub" id="kpiTotalSub"></div></div>
+    <div class="kpi"><div class="label">Avg Monthly Revenue</div><div class="value" id="kpiAvg">—</div><div class="sub neu" id="kpiAvgSub"></div></div>
+    <div class="kpi"><div class="label">Avg MoM Growth</div><div class="value" id="kpiGrowth">—</div><div class="sub" id="kpiGrowthSub"></div></div>
+    <div class="kpi"><div class="label">Avg Monthly Churn</div><div class="value" id="kpiChurn">—</div><div class="sub" id="kpiChurnSub"></div></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head">
+        <h2>Monthly Revenue — Actual + 3-Month Forecast</h2>
+        <span class="badge badge-blue" id="chartBadge">—</span>
+      </div>
+      <canvas id="revChart" height="90"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>Closed Deals / Month</h2>
+        <span class="badge badge-green" id="dealsBadge">—</span>
+      </div>
+      <div style="position:relative;height:200px">
+        <canvas id="dealsChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="three-col">
+    <div class="card">
+      <div class="card-head">
+        <h2>Companies</h2>
+        <button class="btn btn-outline" style="font-size:11px;padding:4px 10px" onclick="selectCompany('all')">Show All</button>
+      </div>
+      <div class="company-list" id="companyList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>Quarterly Revenue View</h2>
+        <span class="badge badge-amber" id="fcastBadge">—</span>
+      </div>
+      <div class="q-nav">
+        <button class="q-nav-btn" id="qPrev" onclick="shiftQuarter(-1)">‹ Prev</button>
+        <span id="qLabel" class="q-nav-label"></span>
+        <button class="q-nav-btn" id="qNext" onclick="shiftQuarter(+1)">Next ›</button>
+      </div>
+      <table>
+        <thead><tr><th>Month</th><th>Actual / Base</th><th>Optimistic</th><th>Conservative</th></tr></thead>
+        <tbody id="fcastBody"></tbody>
+      </table>
+      <div class="total-row">
+        <span id="fcastTotalLabel" style="font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.04em">3M Total</span>
+        <span class="tval" id="fcastTotal">—</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Growth Drivers</h2><span style="font-size:11px;color:#888">Correlation with revenue</span></div>
+      <div id="drivers"></div>
+    </div>
+  </div>
+
+  <div class="three-col">
+    <div class="card">
+      <div class="card-head"><h2>Churn Monitor</h2><span style="font-size:11px;color:#888">Target: 3/mo</span></div>
+      <div id="churn"></div>
+    </div>
+
+    <!-- Upload card -->
+    <div class="card">
+      <div class="card-head"><h2>Upload New Data</h2></div>
+
+      <div class="upload-zone" id="dropZone"
+        onclick="document.getElementById('csvUpload').click()"
+        ondragover="event.preventDefault();this.classList.add('drag-over')"
+        ondragleave="this.classList.remove('drag-over')"
+        ondrop="handleDrop(event)">
+        <div class="uz-icon">📂</div>
+        <div class="uz-title">Drop a CSV or click to upload</div>
+        <div class="uz-sub">Replaces current data · month,company,deals,deal_size,mktg_spend,churn,revenue</div>
+      </div>
+
+      <div id="uploadedFileInfo"></div>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f0f0f0">
+        <div style="font-size:11px;color:#888;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Current source</div>
+        <div id="sourceDetail" style="font-size:12px;color:#555;line-height:1.8"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Model Summary</h2></div>
+      <div class="model-row"><span>Method</span><span>Linear trend + MoM growth</span></div>
+      <div class="model-row"><span>Monthly growth rate</span><span id="modelGrowth">—</span></div>
+      <div class="model-row"><span>Optimistic</span><span>Base × 1.12</span></div>
+      <div class="model-row"><span>Conservative</span><span>Base × 0.90</span></div>
+      <div class="model-row"><span>Marketing ROI</span><span>1.8× spend</span></div>
+      <div class="model-row"><span>Churn impact</span><span>–0.8% rev/customer</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Embedded past data ────────────────────────────────────────────────────────
+const BUILTIN_CSV = `month,company,deals,deal_size,mktg_spend,churn,revenue
+2024-01,Acme Corp,18,12500,22000,4,270200
+2024-02,Acme Corp,20,12800,24000,3,299100
+2024-03,Acme Corp,17,12300,21000,5,251800
+2024-04,Acme Corp,22,13100,26000,3,335600
+2024-05,Acme Corp,25,13500,28000,4,388200
+2024-06,Acme Corp,23,13200,25000,3,351400
+2024-07,Acme Corp,28,14000,30000,3,446600
+2024-08,Acme Corp,30,14500,32000,4,490100
+2024-09,Acme Corp,27,14100,29000,3,433900
+2024-10,Acme Corp,32,15000,34000,4,540500
+2024-11,Acme Corp,35,15500,36000,3,604800
+2024-12,Acme Corp,33,15200,33000,4,561200
+2025-01,Acme Corp,36,15800,36000,3,625700
+2025-02,Acme Corp,38,16200,38000,4,670300
+2025-03,Acme Corp,34,15900,35000,3,606400
+2025-04,Acme Corp,40,16800,40000,3,742100
+2025-05,Acme Corp,43,17200,42000,4,808600
+2025-06,Acme Corp,41,16900,39000,3,764900
+2025-07,Acme Corp,47,17800,44000,3,912300
+2025-08,Acme Corp,50,18300,46000,4,998700
+2025-09,Acme Corp,46,17900,43000,3,901200
+2025-10,Acme Corp,53,19000,48000,3,1086400
+2025-11,Acme Corp,57,19500,50000,4,1194800
+2025-12,Acme Corp,54,19100,47000,3,1098200
+2024-01,BrightScale,14,10200,18000,3,183600
+2024-02,BrightScale,16,10500,19500,2,211800
+2024-03,BrightScale,13,10100,17000,4,172400
+2024-04,BrightScale,18,10800,21000,3,238500
+2024-05,BrightScale,20,11200,23000,3,275400
+2024-06,BrightScale,19,11000,21500,2,257900
+2024-07,BrightScale,22,11500,24000,3,310800
+2024-08,BrightScale,24,12000,26000,3,352200
+2024-09,BrightScale,21,11700,23500,2,301400
+2024-10,BrightScale,26,12400,28000,3,387600
+2024-11,BrightScale,28,12800,30000,2,431200
+2024-12,BrightScale,26,12500,27500,3,397500
+2025-01,BrightScale,29,13000,29000,2,453700
+2025-02,BrightScale,31,13400,31000,3,495800
+2025-03,BrightScale,28,13100,28500,2,445200
+2025-04,BrightScale,33,13800,33000,2,545400
+2025-05,BrightScale,36,14200,35000,3,601200
+2025-06,BrightScale,34,13900,33000,2,567800
+2025-07,BrightScale,39,14800,37000,2,677400
+2025-08,BrightScale,42,15200,39000,3,728400
+2025-09,BrightScale,38,14900,36500,2,661200
+2025-10,BrightScale,44,15800,41000,2,802400
+2025-11,BrightScale,47,16200,43000,3,873400
+2025-12,BrightScale,45,15900,41000,2,827100
+2024-01,ClearPath,10,9800,15000,2,128400
+2024-02,ClearPath,11,10000,15500,2,141000
+2024-03,ClearPath,9,9600,14000,3,115200
+2024-04,ClearPath,13,10300,17000,2,162900
+2024-05,ClearPath,14,10600,18000,2,179400
+2024-06,ClearPath,13,10400,17000,2,165200
+2024-07,ClearPath,16,11000,19000,2,211200
+2024-08,ClearPath,17,11400,20000,3,233800
+2024-09,ClearPath,15,11100,18500,2,203700
+2024-10,ClearPath,19,11700,21500,2,265300
+2024-11,ClearPath,21,12100,23000,2,300100
+2024-12,ClearPath,19,11800,21000,3,272200
+2025-01,ClearPath,22,12300,23500,2,323400
+2025-02,ClearPath,23,12600,24500,2,345800
+2025-03,ClearPath,21,12200,23000,2,312600
+2025-04,ClearPath,25,13000,26000,2,385000
+2025-05,ClearPath,27,13400,27500,3,421200
+2025-06,ClearPath,25,13100,26000,2,393500
+2025-07,ClearPath,29,13800,29000,2,471400
+2025-08,ClearPath,31,14200,31000,3,516200
+2025-09,ClearPath,28,13900,28500,2,463200
+2025-10,ClearPath,33,14700,32500,2,565100
+2025-11,ClearPath,36,15100,34500,2,621600
+2025-12,ClearPath,34,14800,33000,2,588400
+2024-01,DeltaSys,8,8500,12000,2,90800
+2024-02,DeltaSys,9,8700,12500,2,101300
+2024-03,DeltaSys,7,8300,11000,3,83700
+2024-04,DeltaSys,10,8900,13500,2,112400
+2024-05,DeltaSys,11,9200,14000,2,124200
+2024-06,DeltaSys,10,9000,13000,2,113000
+2024-07,DeltaSys,13,9600,15500,2,149800
+2024-08,DeltaSys,14,9900,16000,2,163600
+2024-09,DeltaSys,12,9700,14500,2,141200
+2024-10,DeltaSys,15,10200,17000,2,182700
+2024-11,DeltaSys,17,10600,18500,2,210200
+2024-12,DeltaSys,15,10300,17000,2,188500
+2025-01,DeltaSys,18,10800,19000,2,226800
+2025-02,DeltaSys,19,11100,19500,2,244900
+2025-03,DeltaSys,17,10700,18500,2,219700
+2025-04,DeltaSys,21,11400,21000,2,279400
+2025-05,DeltaSys,23,11800,22500,2,314200
+2025-06,DeltaSys,21,11500,21000,2,285300
+2025-07,DeltaSys,25,12200,24000,2,353000
+2025-08,DeltaSys,27,12600,25500,2,388200
+2025-09,DeltaSys,24,12300,23500,2,349200
+2025-10,DeltaSys,29,13100,27000,2,434900
+2025-11,DeltaSys,31,13500,28500,2,474100
+2025-12,DeltaSys,29,13200,27000,2,447800`;
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let allData = [];
+let currentSource = 'builtin'; // 'builtin' | 'uploaded'
+let uploadedFileName = '';
+let revChart = null, dealsChart = null;
+let qOffset = 0;
+let _lastSorted = [];
+let _growthRate = 0.032;
+let _lastRevs   = [];
+const COLORS = ['#2563eb','#16a34a','#dc2626','#d97706','#7c3aed','#0891b2','#be185d','#059669'];
+
+// ── Parse CSV ─────────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/\s+/g,'_'));
+  if (!['month','revenue'].every(r => headers.includes(r))) return null;
+  return lines.slice(1).map(line => {
+    const v = line.split(',').map(x => x.trim().replace(/^"|"$/g,''));
+    const o = {}; headers.forEach((h,i) => o[h] = v[i]||'');
+    return {
+      month:      o.month,
+      company:    o.company || 'Unknown',
+      deals:      +o.deals      || 0,
+      deal_size:  +o.deal_size  || 0,
+      mktg_spend: +o.mktg_spend || 0,
+      churn:      +o.churn      || 0,
+      revenue:    +o.revenue    || 0,
+    };
+  }).filter(r => r.month && r.revenue);
+}
+
+// ── Upload handlers ───────────────────────────────────────────────────────────
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) readFile(file);
+}
+
+function handleUpload(input) {
+  const file = input.files[0];
+  if (file) readFile(file);
+  input.value = ''; // reset so same file can be re-uploaded
+}
+
+function readFile(file) {
+  if (!file.name.endsWith('.csv')) { showToast('⚠ Please upload a .csv file'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const rows = parseCSV(e.target.result);
+    if (!rows || rows.length === 0) {
+      showToast('⚠ Invalid CSV — needs month and revenue columns');
+      return;
+    }
+    allData = rows;
+    currentSource = 'uploaded';
+    uploadedFileName = file.name;
+    updateSourceUI();
+    populateFilter();
+    setRange('all');
+    showToast(`✓ ${file.name} loaded — ${rows.length} rows`);
+    showUploadedFileInfo(file.name, rows);
+  };
+  reader.readAsText(file);
+}
+
+function resetToBuiltin() {
+  allData = parseCSV(BUILTIN_CSV);
+  currentSource = 'builtin';
+  uploadedFileName = '';
+  updateSourceUI();
+  document.getElementById('uploadedFileInfo').innerHTML = '';
+  populateFilter();
+  setRange('all');
+  showToast('↺ Reset to built-in data');
+}
+
+function updateSourceUI() {
+  const dot   = document.getElementById('srcDot');
+  const label = document.getElementById('srcLabel');
+  if (currentSource === 'uploaded') {
+    dot.className = 'src-dot uploaded';
+    label.textContent = uploadedFileName;
+  } else {
+    dot.className = 'src-dot';
+    label.textContent = 'Built-in data (Jan 2024 – Dec 2025)';
+  }
+  updateSourceDetail();
+}
+
+function updateSourceDetail() {
+  const cos = [...new Set(allData.map(r => r.company))];
+  const months = [...new Set(allData.map(r => r.month))].sort();
+  const from = months[0] ? fmtMo(months[0]) : '—';
+  const to   = months[months.length-1] ? fmtMo(months[months.length-1]) : '—';
+  const perCo = cos.map(c => {
+    const total = allData.filter(r => r.company===c).reduce((s,r) => s+r.revenue, 0);
+    return `<div style="display:flex;justify-content:space-between"><span>${c}</span><span style="color:#2563eb;font-weight:600">${fmtM(total)}</span></div>`;
+  }).join('');
+  document.getElementById('sourceDetail').innerHTML =
+    `<div style="color:#374151;margin-bottom:6px">${allData.length} rows · ${cos.length} companies · ${months.length} months · <span style="color:#888">${from} – ${to}</span></div>${perCo}`;
+}
+
+function showUploadedFileInfo(name, rows) {
+  const cos = [...new Set(rows.map(r => r.company))];
+  const months = [...new Set(rows.map(r => r.month))];
+  document.getElementById('uploadedFileInfo').innerHTML = `
+    <div class="loaded-file">
+      <div>
+        <div class="lf-name">📄 ${name}</div>
+        <div class="lf-meta">${rows.length} rows · ${cos.length} companies · ${months.length} months</div>
+      </div>
+      <button class="lf-clear" onclick="resetToBuiltin()" title="Reset to built-in data">×</button>
+    </div>`;
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+function populateFilter() {
+  const cos = [...new Set(allData.map(r => r.company))].sort();
+  const sel = document.getElementById('companyFilter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="all">All Companies</option>' +
+    cos.map(c => `<option value="${c}"${c===cur?' selected':''}>${c}</option>`).join('');
+}
+
+function setRange(range) {
+  const months = [...new Set(allData.map(r => r.month))].sort();
+  if (!months.length) return;
+  const last = months[months.length-1]; let from = months[0];
+  if (range==='6m')  { const d=new Date(last+'-01'); d.setMonth(d.getMonth()-5);  from=ym(d); }
+  if (range==='12m') { const d=new Date(last+'-01'); d.setMonth(d.getMonth()-11); from=ym(d); }
+  document.getElementById('dateFrom').value = from;
+  document.getElementById('dateTo').value   = last;
+  applyFilters();
+}
+
+function ym(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; }
+
+function applyFilters() {
+  const company = document.getElementById('companyFilter').value;
+  const from    = document.getElementById('dateFrom').value;
+  const to      = document.getElementById('dateTo').value;
+
+  const filtered = allData.filter(r =>
+    (company==='all'||r.company===company) &&
+    (!from||r.month>=from) && (!to||r.month<=to)
+  );
+
+  const map = {};
+  filtered.forEach(r => {
+    if (!map[r.month]) map[r.month]={month:r.month,revenue:0,deals:0,churn:0,mktg:0};
+    map[r.month].revenue += r.revenue;
+    map[r.month].deals   += r.deals;
+    map[r.month].churn   += r.churn;
+    map[r.month].mktg    += r.mktg_spend;
+  });
+  const sorted = Object.values(map).sort((a,b)=>a.month.localeCompare(b.month));
+
+  if (sorted.length) {
+    document.getElementById('rangeSummary').textContent =
+      `${fmtMo(sorted[0].month)} – ${fmtMo(sorted[sorted.length-1].month)}  ·  ${sorted.length} months`;
+  }
+
+  updateKPIs(sorted);
+  updateRevChart(sorted);
+  updateDealsChart(sorted);
+  updateCompanyList(from, to, company);
+  updateDrivers(filtered);
+  updateChurn(sorted);
+}
+
+function selectCompany(c) { document.getElementById('companyFilter').value=c; applyFilters(); }
+
+// ── KPIs ──────────────────────────────────────────────────────────────────────
+function updateKPIs(sorted) {
+  const total = sorted.reduce((s,r)=>s+r.revenue,0);
+  const avg   = total/sorted.length;
+  const revs  = sorted.map(r=>r.revenue);
+  let momSum=0,momN=0;
+  for(let i=1;i<revs.length;i++) if(revs[i-1]>0){momSum+=(revs[i]-revs[i-1])/revs[i-1];momN++;}
+  const mom = momN?momSum/momN*100:0;
+  const churnAvg = sorted.reduce((s,r)=>s+r.churn,0)/sorted.length;
+
+  set('kpiTotal',fmtM(total)); setHTML('kpiTotalSub',`<span class="up">↑ ${sorted.length}-month period</span>`);
+  set('kpiAvg',fmtM(avg)); set('kpiAvgSub',`${sorted.length}-month average`);
+  set('kpiGrowth',(mom>=0?'+':'')+mom.toFixed(1)+'%');
+  setClass('kpiGrowthSub','sub '+(mom>=0?'up':'down')); set('kpiGrowthSub',mom>=0?'↑ positive trend':'↓ declining');
+  set('kpiChurn',churnAvg.toFixed(1));
+  setClass('kpiChurnSub','sub '+(churnAvg>3?'down':'up')); set('kpiChurnSub',churnAvg>3?'↑ above target of 3':'✓ at or below target');
+  set('modelGrowth',(mom>=0?'+':'')+mom.toFixed(1)+'%');
+}
+
+// ── Revenue chart ─────────────────────────────────────────────────────────────
+function updateRevChart(sorted) {
+  const revs=sorted.map(r=>r.revenue), n=sorted.length;
+  let gr=0.032; if(n>1){let s=0,c=0;for(let i=1;i<n;i++)if(revs[i-1]>0){s+=(revs[i]-revs[i-1])/revs[i-1];c++;}if(c)gr=s/c;}
+  const lastMonth=sorted[n-1].month, lastRev=revs[n-1];
+  const fBase=[],fOpt=[],fCons=[],fLabels=[];
+  for(let i=1;i<=3;i++){
+    const d=new Date(lastMonth+'-01'); d.setMonth(d.getMonth()+i);
+    fLabels.push(fmtMo(ym(d)));
+    const b=lastRev*Math.pow(1+gr,i);
+    fBase.push(Math.round(b)); fOpt.push(Math.round(b*1.12)); fCons.push(Math.round(b*.9));
+  }
+  const labels=[...sorted.map(r=>fmtMo(r.month)),...fLabels];
+  const aFull=[...revs,null,null,null];
+  const bFull=[...revs.map((_,i)=>i===n-1?lastRev:null),...fBase];
+  const oFull=[...revs.map(()=>null),...fOpt];
+  const cFull=[...revs.map(()=>null),...fCons];
+
+  set('chartBadge','MoM '+(gr>=0?'+':'')+((gr*100).toFixed(1))+'%');
+  if(revChart) revChart.destroy();
+  revChart=new Chart(document.getElementById('revChart'),{
+    type:'line', data:{labels, datasets:[
+      {label:'Actual',data:aFull,borderColor:'#2563eb',borderWidth:2,pointRadius:0,fill:true,backgroundColor:'rgba(37,99,235,.06)',tension:.4,spanGaps:false},
+      {label:'Base',  data:bFull,borderColor:'#16a34a',borderWidth:1.5,borderDash:[5,3],pointRadius:3,fill:false,tension:.4,spanGaps:false},
+      {label:'Opt.',  data:oFull,borderColor:'#f59e0b',borderWidth:1.5,borderDash:[3,3],pointRadius:3,fill:false,tension:.4,spanGaps:false},
+      {label:'Cons.', data:cFull,borderColor:'#dc2626',borderWidth:1.5,borderDash:[3,3],pointRadius:3,fill:false,tension:.4,spanGaps:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:true,animation:{duration:500},
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{position:'top',align:'end',labels:{boxWidth:8,padding:12,usePointStyle:true,font:{size:11}}},
+        tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${c.parsed.y!=null?'$'+(c.parsed.y/1000).toFixed(0)+'K':'—'}`}}},
+      scales:{x:{grid:{color:'#f0f0f0'},ticks:{maxTicksLimit:10,font:{size:10}}},
+        y:{grid:{color:'#f0f0f0'},ticks:{callback:v=>'$'+(v/1000).toFixed(0)+'K',font:{size:10}}}}}
+  });
+
+  // cache for quarter navigator
+  _lastSorted = sorted;
+  _growthRate = gr;
+  _lastRevs   = revs;
+  qOffset = 0;
+  renderQuarter();
+}
+
+// ── Quarter navigator ─────────────────────────────────────────────────────────
+function getQuarterMonths(offset) {
+  // Find the "next quarter" relative to last data month, then shift by offset
+  const n = _lastSorted.length;
+  if (!n) return [];
+  const lastMonth = _lastSorted[n-1].month;
+  const base = new Date(lastMonth + '-01');
+  // advance to first month of next quarter
+  const nextQStart = new Date(base);
+  nextQStart.setMonth(nextQStart.getMonth() + 1);
+  // snap to quarter start (Jan/Apr/Jul/Oct)
+  const qStartMonth = Math.floor(nextQStart.getMonth() / 3) * 3;
+  nextQStart.setMonth(qStartMonth);
+  // apply offset (in quarters)
+  nextQStart.setMonth(nextQStart.getMonth() + offset * 3);
+  // return 3 months
+  return [0,1,2].map(i => {
+    const d = new Date(nextQStart); d.setMonth(d.getMonth() + i);
+    return ym(d);
+  });
+}
+
+function shiftQuarter(dir) {
+  qOffset += dir;
+  renderQuarter();
+}
+
+function renderQuarter() {
+  const months = getQuarterMonths(qOffset);
+  if (!months.length) return;
+
+  const n = _lastSorted.length;
+  const lastMonth = _lastSorted[n-1].month;
+  const lastRev   = _lastRevs[n-1];
+  const gr = _growthRate;
+
+  // Build a lookup of actual aggregated revenue by month
+  const actualMap = {};
+  _lastSorted.forEach(r => actualMap[r.month] = r.revenue);
+
+  // Quarter label
+  const firstDate = new Date(months[0] + '-01');
+  const qNum = Math.floor(firstDate.getMonth() / 3) + 1;
+  const qYear = firstDate.getFullYear();
+  const qLabel = `Q${qNum} ${qYear}`;
+  set('qLabel', qLabel);
+  set('fcastBadge', qLabel);
+
+  // Disable prev/next if no data further back
+  const allMonths = _lastSorted.map(r => r.month).sort();
+  const earliest = allMonths[0];
+  const prevMonths = getQuarterMonths(qOffset - 1);
+  const nextMonths = getQuarterMonths(qOffset + 1);
+
+  // Figure out how many months ahead each target month is from last data
+  function monthsAhead(m) {
+    const [y1,mo1] = lastMonth.split('-').map(Number);
+    const [y2,mo2] = m.split('-').map(Number);
+    return (y2 - y1) * 12 + (mo2 - mo1);
+  }
+
+  let totalBase = 0;
+  let isForecast = false;
+  let isPast = true;
+
+  const rows = months.map(month => {
+    const ahead = monthsAhead(month);
+    const isActual = actualMap[month] !== undefined;
+    const isFuture = ahead > 0;
+
+    let base, opt, cons, actualVal;
+    if (isActual) {
+      actualVal = actualMap[month];
+      base = actualVal;
+      // opt/cons not shown for actual months — use actual
+      opt  = null;
+      cons = null;
+    } else {
+      // forecast
+      const stepsAhead = ahead;
+      base = Math.round(lastRev * Math.pow(1 + gr, stepsAhead));
+      opt  = Math.round(base * 1.12);
+      cons = Math.round(base * 0.90);
+      isForecast = true;
+    }
+
+    totalBase += base;
+    if (isActual) isPast = true;
+
+    const label = fmtMo(month);
+    if (isActual) {
+      return `<tr>
+        <td><b>${label}</b> <span style="font-size:10px;background:#dbeafe;color:#1d4ed8;padding:1px 5px;border-radius:8px;margin-left:4px">actual</span></td>
+        <td class="b">${fmtM(actualVal)}</td>
+        <td style="color:#aaa;font-size:12px">—</td>
+        <td style="color:#aaa;font-size:12px">—</td>
+      </tr>`;
+    } else {
+      return `<tr>
+        <td><b>${label}</b> <span style="font-size:10px;background:#fef9c3;color:#b45309;padding:1px 5px;border-radius:8px;margin-left:4px">forecast</span></td>
+        <td class="b">${fmtM(base)}</td>
+        <td class="g">${fmtM(opt)}</td>
+        <td class="r">${fmtM(cons)}</td>
+      </tr>`;
+    }
+  });
+
+  document.getElementById('fcastBody').innerHTML = rows.join('');
+
+  // Total row label
+  const allActual = months.every(m => actualMap[m] !== undefined);
+  const allForecast = months.every(m => actualMap[m] === undefined);
+  const totalLabel = allActual ? '3M TOTAL (ACTUAL)' : allForecast ? '3M TOTAL (BASE FORECAST)' : '3M TOTAL (MIXED)';
+  set('fcastTotalLabel', totalLabel);
+  set('fcastTotal', fmtM(totalBase));
+
+  // Prev button: disable if going before earliest data and it's all forecast anyway
+  document.getElementById('qPrev').disabled = false;
+  document.getElementById('qNext').disabled = false;
+}
+
+// ── Deals chart ───────────────────────────────────────────────────────────────
+function updateDealsChart(sorted) {
+  const labels=sorted.map(r=>fmtMo(r.month)), data=sorted.map(r=>r.deals);
+  set('dealsBadge',sorted.length+' months');
+  if(dealsChart) dealsChart.destroy();
+  dealsChart=new Chart(document.getElementById('dealsChart'),{
+    type:'bar', data:{labels, datasets:[{
+      label:'Deals', data,
+      backgroundColor:data.map((_,i)=>i===data.length-1?'#2563eb':'rgba(37,99,235,.25)'), borderRadius:3
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:500},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.parsed.y} deals`}}},
+      scales:{x:{grid:{display:false},ticks:{maxTicksLimit:12,font:{size:10}}},
+        y:{grid:{color:'#f0f0f0'},ticks:{font:{size:10}}}}}
+  });
+}
+
+// ── Company list ──────────────────────────────────────────────────────────────
+function updateCompanyList(from, to, active) {
+  const cos=[...new Set(allData.map(r=>r.company))].sort();
+  const totals={};
+  cos.forEach(c=>totals[c]=allData.filter(r=>r.company===c&&(!from||r.month>=from)&&(!to||r.month<=to)).reduce((s,r)=>s+r.revenue,0));
+  const sorted=cos.sort((a,b)=>totals[b]-totals[a]);
+  document.getElementById('companyList').innerHTML=sorted.map((c,i)=>`
+    <div class="company-row${active===c?' active':''}" onclick="selectCompany('${c.replace(/'/g,"\\'")}')">
+      <div class="company-dot" style="background:${COLORS[i%COLORS.length]}"></div>
+      <span style="flex:1;font-weight:500">${c}</span>
+      <span style="font-size:12px;color:#888">${fmtM(totals[c])}</span>
+    </div>`).join('')+
+    `<div class="company-row${active==='all'?' active':''}" onclick="selectCompany('all')" style="margin-top:4px;border-top:1px solid #f5f5f5">
+      <div class="company-dot" style="background:#ccc"></div>
+      <span style="flex:1;color:#888;font-style:italic">All Companies</span>
+      <span style="font-size:12px;color:#888">${fmtM(sorted.reduce((s,c)=>s+totals[c],0))}</span>
+    </div>`;
+}
+
+// ── Drivers ───────────────────────────────────────────────────────────────────
+function updateDrivers(filtered) {
+  const rev=filtered.map(r=>r.revenue);
+  const drivers=[
+    {name:'Closed Deals', corr:pearson(filtered.map(r=>r.deals),rev), pos:true},
+    {name:'Avg Deal Size',corr:pearson(filtered.map(r=>r.deal_size),rev), pos:true},
+    {name:'Mktg Spend',   corr:pearson(filtered.map(r=>r.mktg_spend),rev), pos:true},
+    {name:'Churn Count',  corr:Math.abs(pearson(filtered.map(r=>r.churn),rev)), pos:false},
+  ].sort((a,b)=>Math.abs(b.corr)-Math.abs(a.corr));
+  document.getElementById('drivers').innerHTML=drivers.map(d=>{
+    const c=d.pos?'#16a34a':'#dc2626', valid=isFinite(d.corr)&&!isNaN(d.corr);
+    return `<div class="driver"><span class="d-name">${d.name}</span>
+      <div class="d-bar-bg"><div class="d-bar" style="width:${valid?Math.abs(d.corr)*100:0}%;background:${c}"></div></div>
+      <span class="d-corr" style="color:${c}">${valid?(d.pos?'+':'–')+Math.abs(d.corr).toFixed(3):'N/A'}</span></div>`;
+  }).join('');
+}
+function pearson(x,y){
+  const n=x.length; if(n<2)return 0;
+  const mx=x.reduce((a,b)=>a+b,0)/n,my=y.reduce((a,b)=>a+b,0)/n;
+  let num=0,dx=0,dy=0;
+  for(let i=0;i<n;i++){const a=x[i]-mx,b=y[i]-my;num+=a*b;dx+=a*a;dy+=b*b;}
+  return dx&&dy?num/Math.sqrt(dx*dy):0;
+}
+
+// ── Churn ─────────────────────────────────────────────────────────────────────
+function updateChurn(sorted) {
+  const last=sorted.slice(-10),maxC=Math.max(...last.map(r=>r.churn),6);
+  document.getElementById('churn').innerHTML=last.map(r=>{
+    const c=r.churn>3?'#dc2626':r.churn===3?'#f59e0b':'#16a34a';
+    return `<div class="churn-row"><span class="c-label">${fmtMo(r.month)}</span>
+      <div class="c-bar-bg"><div class="c-bar" style="width:${r.churn/maxC*100}%;background:${c}"></div></div>
+      <span class="c-val" style="color:${c}">${r.churn}</span></div>`;
+  }).join('');
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportCSV() {
+  const company=document.getElementById('companyFilter').value;
+  const from=document.getElementById('dateFrom').value,to=document.getElementById('dateTo').value;
+  const rows=allData.filter(r=>(company==='all'||r.company===company)&&(!from||r.month>=from)&&(!to||r.month<=to));
+  const csv='month,company,deals,deal_size,mktg_spend,churn,revenue\n'+
+    rows.map(r=>`${r.month},${r.company},${r.deals},${r.deal_size},${r.mktg_spend},${r.churn},${r.revenue}`).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`revenue_export_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  showToast('✓ Exported');
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function fmtM(v){if(!v||isNaN(v))return'—';return v>=1e6?'$'+(v/1e6).toFixed(2)+'M':v>=1e3?'$'+(v/1e3).toFixed(0)+'K':'$'+v.toFixed(0);}
+function fmtMo(m){const[y,mo]=m.split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+mo-1]+" '"+y.slice(2);}
+function set(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+function setHTML(id,v){const e=document.getElementById(id);if(e)e.innerHTML=v;}
+function setClass(id,v){const e=document.getElementById(id);if(e)e.className=v;}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800);}
+
+// ── Boot — load built-in data immediately ─────────────────────────────────────
+allData = parseCSV(BUILTIN_CSV);
+updateSourceUI();
+populateFilter();
+setRange('all');
+</script>
+</body>
+</html>
